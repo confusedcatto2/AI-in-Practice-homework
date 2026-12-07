@@ -1,6 +1,9 @@
 # Mini Hungarian LLM Leaderboard: HuCB and HuCoPA
 
-Zero-shot evaluation of three open language models (≤ 8 B parameters) on two tasks of the Hungarian Language Understanding benchmark ([HuLU](https://hulu.nytud.hu/), HUN-REN NYTK). The leaderboard and the full evaluation, including an error analysis of 20 failures, are on the project page: **`index.html`**, published with GitHub Pages.
+- **Leaderboard and evaluation (GitHub Pages):** https://confusedcatto2.github.io/AI-in-Practice-homework/
+- **Source code, notebooks and results (GitHub repository):** https://github.com/confusedcatto2/AI-in-Practice-homework
+
+Zero-shot evaluation of three open language models (≤ 8 B parameters) on two tasks of the Hungarian Language Understanding benchmark ([HuLU](https://hulu.nytud.hu/), HUN-REN NYTK). The leaderboard and the full evaluation, including an error analysis of 20 failures, are on the [project page](https://confusedcatto2.github.io/AI-in-Practice-homework/) (`index.html`, published with GitHub Pages).
 
 | # | Model | HuCB acc. | HuCB macro-F1 | HuCoPA acc. | HuCoPA macro-F1 | Avg. acc. |
 |---|---|---|---|---|---|---|
