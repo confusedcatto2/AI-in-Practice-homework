@@ -1,0 +1,31 @@
+{
+  "run_started_utc": "2026-12-06T23:41:06.343001+00:00",
+  "python": "3.13.16",
+  "pytorch": "2.14.1+cu130",
+  "transformers": "5.24.0",
+  "cuda": "13.0",
+  "gpu": "Tesla T4",
+  "hucb_commit": "792ee3e552345b96ad12d58da73d5c37969b8d63",
+  "hucopa_revision": "1f2a7800823f4b85c8c43deee77d604ebbdec0b4",
+  "models": {
+    "Llama 3.1 8B Instruct": {
+      "id": "meta-llama/Llama-3.1-8B-Instruct",
+      "revision": "0e9e39f249a16976918f6564b8830bc894c89659",
+      "chat": true
+    },
+    "Qwen 2.5 7B Instruct": {
+      "id": "Qwen/Qwen2.5-7B-Instruct",
+      "revision": "a09a35458c702b33eeacc393d103063234e8bc28",
+      "chat": true
+    },
+    "PULI LlumiX 32K (base)": {
+      "id": "NYTK/PULI-LlumiX-32K",
+      "revision": "2a01395a63ac026271ef198d1b9cf47ab2701119",
+      "chat": false
+    }
+  },
+  "max_examples_per_task": null,
+  "quantization": "4-bit NF4 (bitsandbytes), fp16 compute",
+  "method": "zero-shot multiple choice, argmax of answer-token log-probability",
+  "seed": 42
+}

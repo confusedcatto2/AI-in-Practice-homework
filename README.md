@@ -1,0 +1,39 @@
+# Mini Hungarian LLM Leaderboard: HuCB and HuCoPA
+
+Zero-shot evaluation of three open language models (≤ 8 B parameters) on two tasks of the Hungarian Language Understanding benchmark ([HuLU](https://hulu.nytud.hu/), HUN-REN NYTK). The leaderboard and the full evaluation, including an error analysis of 20 failures, are on the project page: **`index.html`**, published with GitHub Pages.
+
+| # | Model | HuCB acc. | HuCB macro-F1 | HuCoPA acc. | HuCoPA macro-F1 | Avg. acc. |
+|---|---|---|---|---|---|---|
+| 1 | Qwen 2.5 7B Instruct | **0.563** | **0.517** | **0.690** | **0.689** | **0.627** |
+| 2 | Llama 3.1 8B Instruct | 0.350 | 0.345 | 0.600 | 0.514 | 0.475 |
+| 3 | PULI LlumiX 32K (base) | 0.340 | 0.186 | 0.490 | 0.436 | 0.415 |
+| – | Majority-class baseline | 0.398 | 0.190 | 0.510 | 0.338 | 0.454 |
+
+The scores are on the labeled HuCB `dev` (103 examples) and HuCoPA `val` (100 examples) splits, because the HuLU test labels are not public. All models ran in 4-bit NF4 quantization on an NVIDIA Tesla T4.
+
+## Contents
+
+| Path | Description |
+|---|---|
+| `index.html` | Leaderboard and evaluation (GitHub Pages entry point) |
+| `hulu_leaderboard_eval.ipynb` | Reproducible evaluation notebook (data download, model loading, scoring, metrics, error sampling) |
+| `notebook.html` | The executed notebook, rendered for the browser |
+| `hulu_eval_results/` | Predictions, scores, figures, run metadata and the error-analysis files |
+
+## Method
+
+Each example is formatted as a Hungarian prompt that lists the answer options as numbers. Instead of generating free text, the model's next-token probabilities at the answer position are compared, and the most probable answer number is the prediction (zero-shot multiple choice by log-likelihood). Instruction-tuned models receive the prompt through their chat template, and the base model receives it as plain text. Dataset files and model weights are pinned to exact commits.
+
+## Reproducing
+
+Open `hulu_leaderboard_eval.ipynb` in Google Colab with a T4 GPU runtime. Add a Hugging Face access token as the Colab secret `HF_TOKEN`: Llama 3.1 is gated and requires accepting Meta's license. Then run all cells. The results are written to `MyDrive/hulu_eval_results`.
+
+## Publishing with GitHub Pages
+
+Push this folder to a GitHub repository. Then open *Settings → Pages*, choose *Deploy from a branch*, and select branch `main` and folder `/ (root)`. The `.nojekyll` file makes GitHub Pages serve the files without Jekyll processing.
+
+## Data and licenses
+
+- HuCB: [nytud/HuCommitmentBank](https://github.com/nytud/HuCommitmentBank), CC-BY-SA-4.0
+- HuCoPA: [NYTK/HuCoPA](https://huggingface.co/datasets/NYTK/HuCoPA), BSD-2-Clause
+- Models: [Llama 3.1 8B Instruct](https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct) (Llama 3.1 Community License), [Qwen 2.5 7B Instruct](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) (Apache-2.0), [PULI LlumiX 32K](https://huggingface.co/NYTK/PULI-LlumiX-32K) (Llama 2 license)

@@ -1,0 +1,4 @@
+﻿model,HuCB,HuCoPA,HuCB macro-F1,HuCoPA macro-F1,Average acc.
+Qwen 2.5 7B Instruct,0.563,0.69,0.517,0.689,0.627
+Llama 3.1 8B Instruct,0.35,0.6,0.345,0.514,0.475
+PULI LlumiX 32K (base),0.34,0.49,0.186,0.436,0.415

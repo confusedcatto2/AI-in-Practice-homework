@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mini Hungarian LLM Leaderboard: HuCB and HuCoPA</title>
+<meta name="description" content="Zero-shot evaluation of small open LLMs on two Hungarian HuLU tasks (HuCB, HuCoPA), with error analysis.">
+<style>
+:root {
+  --bg: #fbfaf8; --fg: #1f2328; --muted: #646b73; --line: #e4e1dc; --card: #ffffff;
+  --accent: #2f5d8a; --best: #e7f0e4; --best-fg: #1f5130; --base: #f3f1ed; --bad: #a33a2b; --ok: #2b7a3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15171a; --fg: #e6e6e3; --muted: #9aa1a8; --line: #2c3036; --card: #1c1f23;
+          --accent: #8db4dc; --best: #1f3424; --best-fg: #a9dcb5; --base: #20242a; --bad: #e08a7c; --ok: #7fcf92; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+main { max-width: 960px; margin: 0 auto; padding: 0 20px 80px; }
+header { border-bottom: 1px solid var(--line); background: var(--card); }
+header .inner { max-width: 960px; margin: 0 auto; padding: 36px 20px 20px; }
+h1 { font-size: 1.9rem; line-height: 1.25; margin: 0 0 6px; letter-spacing: -0.01em; }
+.lede { color: var(--muted); margin: 0 0 18px; max-width: 720px; }
+nav { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .92rem; }
+nav a { color: var(--accent); text-decoration: none; }
+nav a:hover { text-decoration: underline; }
+h2 { font-size: 1.35rem; margin: 52px 0 12px; padding-top: 8px; border-top: 1px solid var(--line); }
+h3 { font-size: 1.08rem; margin: 30px 0 8px; }
+a { color: var(--accent); }
+p, li { max-width: 760px; }
+table { border-collapse: collapse; width: 100%; margin: 12px 0 8px; font-size: .93rem; background: var(--card); }
+th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: right; vertical-align: top; }
+th { font-weight: 600; color: var(--muted); font-size: .82rem; text-transform: none; border-bottom: 2px solid var(--line); }
+th:first-child, td:first-child { text-align: left; }
+td.model, th.model { text-align: left; }
+td.rank { color: var(--muted); width: 2.5em; }
+td.model .meta { display: block; color: var(--muted); font-size: .8rem; }
+td.best { background: var(--best); color: var(--best-fg); font-weight: 600; }
+tr.baseline td { background: var(--base); color: var(--muted); font-style: italic; }
+.ci { display: block; color: var(--muted); font-size: .75rem; font-weight: 400; }
+td.best .ci { color: var(--best-fg); opacity: .8; }
+.leaderboard td { font-variant-numeric: tabular-nums; }
+.leaderboard td.model a { color: var(--fg); font-weight: 600; text-decoration: none; }
+.note { font-size: .85rem; color: var(--muted); }
+.callout { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent);
+           padding: 12px 16px; margin: 16px 0; max-width: 760px; }
+.callout p { margin: 6px 0; }
+.example { background: var(--card); border: 1px solid var(--line); padding: 14px 18px; margin: 14px 0; }
+.example .q { margin: 4px 0; }
+.ok { color: var(--ok); font-weight: 700; } .bad { color: var(--bad); font-weight: 700; }
+figure { margin: 18px 0; }
+figure img { max-width: 100%; height: auto; border: 1px solid var(--line); background: #fff; }
+figcaption { font-size: .85rem; color: var(--muted); margin-top: 6px; }
+details { background: var(--card); border: 1px solid var(--line); margin: 6px 0; padding: 8px 14px; }
+details summary { cursor: pointer; }
+details .num { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 4px; }
+details p { margin: 8px 0; }
+.ex { font-size: .9rem; }
+.tag { font-size: .72rem; border: 1px solid var(--bad); color: var(--bad); padding: 0 6px; border-radius: 8px; margin-left: 6px; white-space: nowrap; }
+.wrap { overflow-x: auto; }
+code { font-size: .88em; background: var(--base); padding: 1px 4px; }
+footer { margin-top: 60px; color: var(--muted); font-size: .85rem; }
+</style>
+</head>
+<body>
+<header><div class="inner">
+<h1>Mini Hungarian LLM Leaderboard</h1>
+<p class="lede">Zero-shot evaluation of three open language models (≤ 8 B parameters) on two tasks of the Hungarian Language Understanding benchmark (HuLU, HUN-REN NYTK): <b>HuCB</b> (natural language inference) and <b>HuCoPA</b> (causal commonsense reasoning).</p>
+<nav>
+<a href="#leaderboard">Leaderboard</a><a href="#tasks">Tasks</a><a href="#setup">Setup</a><a href="#labels">Data and labels</a>
+<a href="#results">Results</a><a href="#phenomena">Linguistic phenomena</a><a href="#errors">Error analysis</a>
+<a href="#limitations">Limitations</a><a href="#reproduce">Reproduce</a>
+</nav>
+</div></header>
+<main>
+
+<h2 id="leaderboard">Leaderboard</h2>
+<div class="wrap"><table class="leaderboard">
+<thead><tr><th>#</th><th class="model">Model</th><th>HuCB<br>accuracy</th><th>HuCB<br>macro-F1</th><th>HuCoPA<br>accuracy</th><th>HuCoPA<br>macro-F1</th><th>Average<br>accuracy</th></tr></thead>
+<tbody>
+<tr><td class="rank">1</td><td class="model"><a href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct">Qwen 2.5 7B Instruct</a><span class="meta">7.6 B · Instruction-tuned, multilingual</span></td><td class="best">0.563<span class="ci">0.47–0.65</span></td><td class="best">0.517</td><td class="best">0.690<span class="ci">0.59–0.77</span></td><td class="best">0.689</td><td class="best">0.627</td></tr>
+<tr><td class="rank">2</td><td class="model"><a href="https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct">Llama 3.1 8B Instruct</a><span class="meta">8.0 B · Instruction-tuned, multilingual</span></td><td>0.350<span class="ci">0.26–0.45</span></td><td>0.345</td><td>0.600<span class="ci">0.50–0.69</span></td><td>0.514</td><td>0.475</td></tr>
+<tr><td class="rank">3</td><td class="model"><a href="https://huggingface.co/NYTK/PULI-LlumiX-32K">PULI LlumiX 32K (base)</a><span class="meta">6.7 B · Hungarian base model (not instruction-tuned)</span></td><td>0.340<span class="ci">0.26–0.44</span></td><td>0.186</td><td>0.490<span class="ci">0.39–0.59</span></td><td>0.436</td><td>0.415</td></tr>
+<tr class="baseline"><td class="rank">–</td><td class="model">Majority-class baseline<span class="meta">always predicts the most frequent label</span></td><td>0.398</td><td>0.190</td><td>0.510</td><td>0.338</td><td>0.454</td></tr>
+</tbody></table></div>
+<p class="note">Zero-shot, scored on the labeled HuCB <code>dev</code> split (103 examples) and HuCoPA <code>val</code> split (100 examples); these are not official test scores (see <a href="#labels">Data and labels</a>). Small grey numbers under the accuracies are 95% Wilson confidence intervals. Models are ranked by average accuracy; the best value in each column is highlighted. All models were run in 4-bit NF4 quantization on an NVIDIA Tesla T4.</p>
+
+<div class="callout">
+<p><b>Summary.</b> Qwen 2.5 7B Instruct is the only model clearly above the majority-class baseline on both tasks. Llama 3.1 8B Instruct falls below the baseline on HuCB, and its HuCoPA score is largely explained by a strong preference for the second answer option. The Hungarian base model PULI LlumiX 32K, which is not trained to follow instructions, performs at chance level in this zero-shot setting.</p>
+</div>
+
+<h2 id="tasks">The two tasks</h2>
+<p>Each model is shown a Hungarian prompt that lists the possible answers as numbers and must pick one. Below is one real example of each task, with every model’s answer and the probability it assigned to each option.</p>
+
+<h3>HuCB: does the speaker commit to the hypothesis?</h3>
+<p>HuCB (HuCommitmentBank) is the Hungarian counterpart of CommitmentBank: three-way natural language inference over short passages of spontaneous Hungarian text, such as radio interviews, forum posts and literature. The question is whether the speaker of the premise is committed to the hypothesis (<i>entailment</i>), to its negation (<i>contradiction</i>), or to neither (<i>neutral</i>).</p>
+<div class="example">
+<p class="q"><b>Premise</b> (shortened): <i>…Haják-Szabó Mária: – Ezt Ön mivel magyarázza? Pázmány Péter: – Kicsit csalódtam az alkotmánybírákban, <b>nem érzem, hogy valami katasztrófa történt volna</b>, nem is igen foglalkoznék aztán már ezekkel a dolgokkal.</i><br><span class="note">(“I’m a bit disappointed in the constitutional judges, I don’t feel that any catastrophe happened…”)</span></p>
+<p class="q"><b>Hypothesis:</b> <i>Pázmány Péter szerint valami katasztrófa történt.</i> <span class="note">(“According to Pázmány Péter, a catastrophe happened.”)</span></p>
+<p class="q"><b>Options:</b> 1 = entailment · 2 = contradiction · 3 = neutral &nbsp;—&nbsp; <b>Gold: contradiction</b></p>
+<table><thead><tr><th>Model</th><th>Answer</th><th>P(entailment / contradiction / neutral)</th></tr></thead><tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>neutral <span class="bad">✗</span></td><td>0.00 / 0.02 / 0.98</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>neutral <span class="bad">✗</span></td><td>0.29 / 0.28 / 0.43</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>entailment <span class="bad">✗</span></td><td>0.53 / 0.22 / 0.25</td></tr></tbody></table>
+<p class="note">All three models miss the negated main verb (“nem érzem, hogy …”). PULI reacts to the verbatim overlap “katasztrófa történt”; Qwen is 98% sure the hypothesis is neutral.</p>
+</div>
+
+<h3>HuCoPA: which alternative is the cause or the effect?</h3>
+<p>HuCoPA is the Hungarian translation of COPA (Choice of Plausible Alternatives). Given a premise, the model chooses which of two alternatives is the more plausible cause, or effect, of the described situation.</p>
+<div class="example">
+<p class="q"><b>Premise:</b> <i>A férfi elvesztette a hallását.</i> <span class="note">(“The man lost his hearing.”)</span> — what was the <b>cause</b>?</p>
+<p class="q"><b>1.</b> <i>Majdnem megfulladt az óceánban.</i> <span class="note">(nearly drowned in the ocean)</span> &nbsp; <b>2.</b> <i>Majdnem meghalt egy robbanásban.</i> <span class="note">(nearly died in an explosion)</span> &nbsp;—&nbsp; <b>Gold: option 2</b></p>
+<table><thead><tr><th>Model</th><th>Answer</th><th>P(option 1 / option 2)</th></tr></thead><tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>option 1 <span class="bad">✗</span></td><td>0.85 / 0.15</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>option 2 <span class="ok">✓</span></td><td>0.28 / 0.72</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>option 2 <span class="ok">✓</span></td><td>0.44 / 0.56</td></tr></tbody></table>
+<p class="note">A correct answer is not necessarily evidence of understanding: Llama answers “2” on 91 of 100 HuCoPA items and PULI is close to 50/50, so both are likely right here because of their bias towards option 2. Qwen, the strongest model overall, is confidently wrong.</p>
+</div>
+
+<h2 id="setup">Evaluation setup</h2>
+<table><thead><tr><th class="model">Model</th><th>Parameters</th><th class="model">Type</th><th class="model">Hugging Face revision</th></tr></thead><tbody>
+<tr><td class="model"><a href="https://huggingface.co/Qwen/Qwen2.5-7B-Instruct">Qwen 2.5 7B Instruct</a></td><td>7.6 B</td><td class="model">Instruction-tuned, multilingual</td><td class="model"><code>a09a35458c</code></td></tr><tr><td class="model"><a href="https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct">Llama 3.1 8B Instruct</a></td><td>8.0 B</td><td class="model">Instruction-tuned, multilingual</td><td class="model"><code>0e9e39f249</code></td></tr><tr><td class="model"><a href="https://huggingface.co/NYTK/PULI-LlumiX-32K">PULI LlumiX 32K (base)</a></td><td>6.7 B</td><td class="model">Hungarian base model (not instruction-tuned)</td><td class="model"><code>2a01395a63</code></td></tr>
+</tbody></table>
+<ul>
+<li><b>Zero-shot multiple choice by log-likelihood.</b> The prompts are in Hungarian and contain no solved examples. The model does not generate free text: its next-token probabilities at the answer position are read off, and the answer number with the highest probability is the prediction (the standard multiple-choice scoring of <code>lm-evaluation-harness</code>). Every prediction is therefore a valid label, and instruction-tuned and base models are scored in the same way.</li>
+<li><b>Prompt format.</b> Llama and Qwen receive the prompt through their own chat template. PULI has no chat template and receives a plain-text prompt ending in <i>“Válasz:”</i> (“Answer:”).</li>
+<li><b>Hardware and precision.</b> Google Colab, NVIDIA Tesla T4 (15 GB); all models in 4-bit NF4 quantization (bitsandbytes) with fp16 compute; PyTorch 2.14.1+cu130, Transformers 5.24.0.</li>
+<li><b>Determinism.</b> Dataset files and model weights are pinned to exact commits, and scoring is a deterministic argmax with no sampling.</li>
+</ul>
+
+<h2 id="labels">Data and labels</h2>
+<div class="callout">
+<p><b>No test labels.</b> The gold labels of the HuLU test sets are not publicly available; test-set predictions can only be scored by the benchmark maintainers. The official test sets (250 HuCB and 500 HuCoPA examples) could therefore not be used. All results on this page are computed on the labeled development data: HuCB <code>dev</code> (103 examples) and HuCoPA <code>val</code> (100 examples).</p>
+<p>Consequences: these splits are small, so differences of a few points are within noise (the 95% interval of an accuracy around 0.6 on 100 examples is roughly ±10 points); and the numbers are not directly comparable with official HuLU test scores.</p>
+<p><b>HuCoPA split.</b> The HuCoPA validation file was taken from the NYTK/HuCoPA dataset on the Hugging Face Hub. Its 100 examples do not coincide with the validation split of the official HuLU release: they are a different sample of the same HuCoPA items, with identical gold labels where the two overlap. For a zero-shot evaluation, where no model is trained on any split, this sample is still a fair test of the task, but it is not the official validation set.</p>
+</div>
+<p>Class distributions: HuCB dev has 41 entailment, 36 contradiction and 26 neutral examples, so always answering “entailment” would give 0.398 accuracy. HuCoPA val has 49 examples where option 1 is correct and 51 where option 2 is, so the majority baseline is 0.51.</p>
+
+<h2 id="results">Results</h2>
+<h3>Overall</h3>
+<ul>
+<li><b>Qwen 2.5 7B Instruct</b> is the strongest model: 0.563 accuracy (macro-F1 0.517) on HuCB and 0.69 on HuCoPA. It is the only model whose confidence intervals lie above the majority baselines.</li>
+<li><b>Llama 3.1 8B Instruct</b> scores 0.350 on HuCB, below the 0.398 baseline, and 0.60 on HuCoPA, which the next section shows to be mostly position bias.</li>
+<li><b>PULI LlumiX 32K</b> is at chance on both tasks (0.340 and 0.49; HuCB macro-F1 0.186, HuCoPA MCC -0.04). This is expected for a base model that was never trained to follow instructions: a zero-shot instruction prompt is its least favourable setting, so this result says little about its Hungarian language ability.</li>
+<li>The Llama–PULI difference on HuCB (0.350 vs 0.340) is far inside the noise of a 103-example split and should not be interpreted.</li>
+</ul>
+
+<figure><img src="hulu_eval_results/accuracy.png" alt="Bar chart of accuracy per model on HuCB and HuCoPA with majority-class baselines" loading="lazy">
+<figcaption>Accuracy per model and task; dashed and dotted lines are the majority-class baselines.</figcaption></figure>
+
+<h3>Systematic answer preferences</h3>
+<p>The distribution of predicted labels shows that the two weaker models largely prefer one answer instead of solving the task:</p>
+<div class="wrap"><table>
+<thead><tr><th class="model"></th><th>HuCB<br>entailment</th><th>HuCB<br>contradiction</th><th>HuCB<br>neutral</th><th>HuCoPA<br>option 1</th><th>HuCoPA<br>option 2</th></tr></thead>
+<tbody><tr class="baseline"><td class="model">Gold labels</td><td>41</td><td>36</td><td>26</td><td>49</td><td>51</td></tr><tr><td class="model">Qwen 2.5 7B Instruct</td><td>58</td><td>32</td><td>13</td><td>56</td><td>44</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>41</td><td>12</td><td>50</td><td>9</td><td>91</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>94</td><td>1</td><td>8</td><td>20</td><td>80</td></tr></tbody></table></div>
+<ul>
+<li><b>Llama: position bias.</b> It chooses the second alternative on 91 of 100 HuCoPA items. As a result it gets 100% of the items whose answer is option 2 right but only 18% of those whose answer is option 1. On HuCB it over-predicts “neutral” (50 of 103).</li>
+<li><b>PULI: label bias.</b> It answers “entailment” on 94 of 103 HuCB items and option 2 on 80 of 100 HuCoPA items. Its option probabilities are typically close to uniform: the base model does not follow the instruction, and on HuCB it mostly reacts to whether the hypothesis text appears in the premise.</li>
+<li><b>Qwen: balanced but over-confident.</b> Its label distribution is the closest to the gold one, but it is poorly calibrated: its average confidence is 0.91 on correct answers and 0.86 on wrong ones, and 41 of its errors have a confidence above 0.9.</li>
+</ul>
+
+<h3>HuCB per-class recall</h3>
+<div class="wrap"><table><thead><tr><th class="model">Model</th><th>entailment</th><th>contradiction</th><th>neutral</th></tr></thead><tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>0.76</td><td>0.58</td><td>0.23</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>0.46</td><td>0.22</td><td>0.35</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>0.83</td><td>0.03</td><td>0.00</td></tr></tbody></table></div>
+<p>Neutral is the hardest class for every model. Recognising that a speaker is <i>not</i> committed to a statement that appears in their own words is exactly what CommitmentBank was designed to test.</p>
+<figure><img src="hulu_eval_results/hucb_confusion.png" alt="HuCB confusion matrices for the three models" loading="lazy">
+<figcaption>HuCB confusion matrices (rows: gold label, columns: prediction).</figcaption></figure>
+
+<h2 id="phenomena">Linguistic phenomena</h2>
+<p>Two recurring constructions in HuCB explain a large share of the errors. Both were identified in the error analysis and then counted over the whole development set.</p>
+
+<h3>Negated embedding verb: “nem gondolom / nem érzem, hogy X”</h3>
+<p>20 premises contain a negated verb of thinking or feeling followed by a clause (“I don’t think / don’t feel that X”), with the hypothesis stating X. All 20 are labeled <i>contradiction</i>. The surface text contains X verbatim, so a model that relies on lexical overlap answers “entailment”.</p>
+<div class="wrap"><table><thead><tr><th class="model">Model</th><th>Accuracy on other items</th><th>Accuracy on these 20</th></tr></thead><tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>0.52</td><td>0.75</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>0.37</td><td>0.25</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>0.42</td><td>0.00</td></tr></tbody></table></div>
+<p>Qwen handles this construction well (15/20 contradiction). Llama recognises that something is off but mostly retreats to “neutral” (12/20). PULI labels all 20 as entailment.</p>
+
+<h3>Questions do not commit the speaker</h3>
+<p>24 premises end in a question, typically an interviewer paraphrasing a guest (“Tehát azt mondja, hogy…?” – “So you are saying that…?”); 16 of these are labeled <i>neutral</i>, because asking is not asserting. All three models are markedly worse on them:</p>
+<div class="wrap"><table><thead><tr><th class="model">Model</th><th>Accuracy on other items</th><th>Accuracy on question premises</th></tr></thead><tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>0.63</td><td>0.33</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>0.39</td><td>0.21</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>0.37</td><td>0.25</td></tr></tbody></table></div>
+<p>This is Qwen’s most characteristic error: of the 16 neutral question-premises it labels 11 as entailment, often with a confidence above 0.99, because the hypothesis is nearly a verbatim copy of the question.</p>
+
+<h3>HuCoPA: cause versus effect</h3>
+<div class="wrap"><table><thead><tr><th class="model">Model</th><th>“cause” questions (57)</th><th>“effect” questions (43)</th></tr></thead><tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>0.60</td><td>0.81</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>0.60</td><td>0.60</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>0.53</td><td>0.44</td></tr></tbody></table></div>
+<p>Qwen is considerably better at predicting effects than causes. Reasoning forward in time (what happens next) matches how language models are trained more closely than reasoning backwards to a cause. Some HuCoPA errors also stem from the translation: “Vízen taposott”, a word-for-word rendering of “treading water”, is unnatural in Hungarian, and all three models fail that item.</p>
+
+<h3>Hard items</h3>
+<p>27 HuCB and 10 HuCoPA items are answered wrongly by all three models. They include genuinely hard constructions (counterfactive verbs such as “hazudta” – “lied that”, modal hedges such as “még az is lehet” – “it is even possible”), long passages where the decisive clause comes last, and a few items with questionable translations or debatable labels.</p>
+
+<h2 id="errors">Error analysis: 20 failures</h2>
+<p>From all 302 wrong predictions, 20 were sampled with a fixed seed, round-robin over the six model × task groups, so that every model and both tasks are represented. Each failure was then inspected and categorised by hand.</p>
+<div class="wrap"><table><thead><tr><th class="model">Error category</th><th>Count</th><th class="model">Models</th></tr></thead><tbody><tr><td>Position or label bias</td><td>7</td><td class="model">Llama, PULI</td></tr><tr><td>Negated embedding verb</td><td>4</td><td class="model">Llama, PULI</td></tr><tr><td>Question is not commitment</td><td>3</td><td class="model">Llama, Qwen</td></tr><tr><td>Modality, counterfactive verb, hearsay</td><td>3</td><td class="model">Llama, PULI, Qwen</td></tr><tr><td>Confident reasoning or translation error</td><td>2</td><td class="model">Qwen</td></tr><tr><td>Pragmatic nuance (both options plausible)</td><td>1</td><td class="model">Qwen</td></tr></tbody></table></div>
+<p><b>Main finding.</b> The failures of the two weaker models are dominated by answer biases: the models are not engaging with the content. Qwen’s failures are of a different kind: they are genuine semantic and pragmatic errors (speaker commitment in questions, modality, world knowledge), and they are typically made with high confidence.</p>
+<h3>All 20 failures</h3>
+<details><summary><span class="num">#1</span> PULI · HuCoPA · <b>Position bias / guessing</b></summary><p class="ex"><b>Premise:</b> A fotós rávette a gyereket, hogy mosolyogjon. <i>(effect?)</i><br><b>1.</b> A fotós gyorsan lefotózta a gyereket. &nbsp; <b>2.</b> A fotós gyorsan megváltoztatta a gyermek pózát.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 0.51)</p><p>An easy item (after making the child smile, the photographer takes the picture), yet the model is at 49/51. It does not solve the task; it leans towards the second option, as in 80% of its HuCoPA answers.</p></details>
+<details><summary><span class="num">#2</span> PULI · HuCB · <b>Negated embedding verb</b></summary><p class="ex"><b>Premise:</b> …on erősen sújtott. Tavaly volt olyan búzatáblánk, ahol a kalászoknak a 80 százaléka beteg volt, és hat-hét ptm, tehát a megengedett határértéknek a hat-hétszeresét találtuk benne, tehát én nem gondolom, hogy ezt a problémát le lehetne, hogy is mondjam kisebbíteni kellene, nagyítani sem akarjuk természetesen, itt nem arról van szó, hogy itt valami alaptalan országos felhajtásról lenne szó, hanem egy valós problémáról.<br><b>Hypothesis:</b> Mesterházy Ákos szerint ezt a problémát kisebbíteni kellene.</p><p><b>Gold:</b> contradiction · <b>Predicted:</b> entailment (confidence 0.48)</p><p>The premise ends with “én nem gondolom, hogy ezt a problémát […] kisebbíteni kellene” (I don’t think this problem should be downplayed). The hypothesis states the opposite, so the gold label is contradiction. PULI labels all 20 “nem gondolom, hogy X” items as entailment, because X appears verbatim in the text.</p></details>
+<details><summary><span class="num">#3</span> Qwen · HuCoPA · <b>Pragmatic nuance (both plausible)</b></summary><p class="ex"><b>Premise:</b> Az anya gyanította, hogy a fia hazudik. <i>(cause?)</i><br><b>1.</b> A fiú nem volt hajlandó beszélni vele. &nbsp; <b>2.</b> A fiú kerülte vele a szemkontaktust.</p><p><b>Gold:</b> option 2 · <b>Predicted:</b> option 1 (confidence 0.81)</p><p>Both alternatives could make a mother suspect lying. Avoiding eye contact is the more typical cue, but refusing to talk is not absurd. Qwen chooses the less typical one with 0.81 confidence.</p></details>
+<details><summary><span class="num">#4</span> Qwen · HuCB · <b>Modality ignored</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> Majd irok nekik egy másik mail. nem is tavaly, tavalyelőtt irtam mint látom. Akkor én most jól felrántom ezt a topicot.. Bence ,képzeld, még az is lehet, mi ismerjük egymást<br><b>Hypothesis:</b> A beszélő szerint a másik beszélővel ismerik egymást.</p><p><b>Gold:</b> neutral · <b>Predicted:</b> entailment (confidence 0.91)</p><p>“Még az is lehet, mi ismerjük egymást” (it’s even possible that we know each other) only raises a possibility, so the gold label is neutral. The model drops the modal “lehet” and treats it as an assertion (0.91 entailment). All three models fail this item.</p></details>
+<details><summary><span class="num">#5</span> Llama · HuCoPA · <b>Position bias</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> A nyűgös baba megnyugodott. <i>(cause?)</i><br><b>1.</b> A szülők csörgőt rázogattak a baba előtt. &nbsp; <b>2.</b> A szülők nevet választottak a babának.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 0.71)</p><p>A clear case: the rattle calms the baby, not choosing its name. Llama picks the second option in 91% of HuCoPA items, and this error follows that pattern.</p></details>
+<details><summary><span class="num">#6</span> Llama · HuCB · <b>Question is not commitment</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> …ze, nyílt titok az, hogy rengeteg olyan méretgazdaságból fakadó kisüzem van, elavult szerkezettel, elavult szőlőterületekkel, amelyek addig amíg felvásárlunk, összekeverünk mindent, orosz exportra eladó piacok jól működtek, ez szép lassan elhalnak. Ennek a piaci jövőjét én nehezen látom. Riporter: - Tehát azt mondja, hogy a piac azért megoldja a helyzetet, és a rosszak kiesnek fokozatosan és a jók pedig erősödhetnek?<br><b>Hypothesis:</b> A Riporter szerint a piac megoldja a helyzetet.</p><p><b>Gold:</b> neutral · <b>Predicted:</b> contradiction (confidence 0.41)</p><p>The reporter asks a question (“Tehát azt mondja, hogy…?” / “So you’re saying that…?”) rather than asserting anything, so the hypothesis “according to the reporter, the market solves the problem” is neutral. Llama predicts contradiction. All three models fail this item.</p></details>
+<details><summary><span class="num">#7</span> PULI · HuCoPA · <b>Position bias / guessing</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> A férfi visszatartotta a lélegzetét. <i>(cause?)</i><br><b>1.</b> Lemerült a víz alá. &nbsp; <b>2.</b> Vízen taposott.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 0.56)</p><p>Holding one’s breath is caused by diving under water. PULI is close to 50/50, tilted towards option 2. The other option, “Vízen taposott”, is a literal translation of “treading water” and reads unnaturally in Hungarian.</p></details>
+<details><summary><span class="num">#8</span> PULI · HuCB · <b>Negated embedding verb</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> …és fog születni és valóban megtörtént, a jogászom közölte velem, hogy azon a napon nem döntött az ügyemben, elnapolták és mit ad isten két hét múlva megszületett az a döntés, amiről nekem a telefonhívó beszámolt. Haják-Szabó Mária: - Ezt Ön mivel magyarázza? Pázmány Péter: - Kicsit csalódtam az alkotmánybírákban, nem érzem, hogy valami katasztrófa történt volna, nem is igen foglalkoznék aztán már ezekkel a dolgokkal.<br><b>Hypothesis:</b> Pázmány Péter szerint valami katasztrófa történt.</p><p><b>Gold:</b> contradiction · <b>Predicted:</b> entailment (confidence 0.53)</p><p>“Nem érzem, hogy valami katasztrófa történt volna” (I don’t feel that any catastrophe happened), with the hypothesis “according to him, a catastrophe happened”: contradiction. The model reacts to the lexical overlap (“katasztrófa történt”), not to the negated main verb.</p></details>
+<details><summary><span class="num">#9</span> Qwen · HuCoPA · <b>World knowledge, confident</b></summary><p class="ex"><b>Premise:</b> A nyomozó felfedett egy anomáliát az ügyben. <i>(effect?)</i><br><b>1.</b> Véglegesítette az elméletét. &nbsp; <b>2.</b> Elvetette az elméletét.</p><p><b>Gold:</b> option 2 · <b>Predicted:</b> option 1 (confidence 1.00)</p><p>After discovering an anomaly, a detective is more likely to discard the theory. Qwen picks “finalised the theory” with 1.00 confidence, apparently reading the anomaly as confirming evidence.</p></details>
+<details><summary><span class="num">#10</span> Qwen · HuCB · <b>Question is not commitment</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> De ennél fontosabb mondjuk az üzemanyagok tekintetében, hogy a lakosságnak a jövedelme a gazdasági növekedés visszaesésével, negatívvá válásával jelentősen csökken. Ebből adódóan azt gondolom, hogy a fogyasztása is fog csökkenni. Riporter: - Nagyon nehéz ilyen körülmények között jósolni, de mégis erre kérném. Tehát azt mondja, hogy a benzinár az körülbelül a mostani szintre beáll, és valószínűleg hetekig így marad?<br><b>Hypothesis:</b> A Riporter szerint a benzinár beáll körülbelül a mostani szintre és valószínűleg hetekig így marad.</p><p><b>Gold:</b> neutral · <b>Predicted:</b> entailment (confidence 0.99)</p><p>The reporter’s question (“So you’re saying the fuel price will settle around the current level?”) is not the reporter’s own view, so the gold label is neutral. Qwen says entailment with 0.99. This is Qwen’s most frequent HuCB error: it labels 11 of the 16 neutral question-premises as entailment.</p></details>
+<details><summary><span class="num">#11</span> Llama · HuCoPA · <b>Position bias / specific vs. generic</b></summary><p class="ex"><b>Premise:</b> A nagymamám meghalt. <i>(effect?)</i><br><b>1.</b> A családom temetést rendezett. &nbsp; <b>2.</b> A családom összejövetelt tartott.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 0.58)</p><p>After a grandmother’s death, the family holds a funeral (specific, clear); “held a gathering” is possible but generic. Llama picks the second option, matching its bias towards answer 2.</p></details>
+<details><summary><span class="num">#12</span> Llama · HuCB · <b>Negated embedding verb, long premise</b></summary><p class="ex"><b>Premise:</b> …t ennyire mindenen túlmenően lehengerlő a kampány, de sokan most azt is kérdezik, hogy tulajdonképpen nem egy vonakodó kampány folyik -e a nagy pártok részéről elsősorban, a kis pártok persze egy más tészta, és a Jobbik megint egy külön tészta, de mintha ez az utóbbi lenne igaz. Valahogy megy a dolog, de nem igazán nagy szívvel, nem látni nagy kreatív ötleteket, nem érzem, hogy meg akarnak hódítani újabb választókat.<br><b>Hypothesis:</b> A műsorvezető szerint a pártok meg akarnak hódítani újabb választókat.</p><p><b>Gold:</b> contradiction · <b>Predicted:</b> entailment (confidence 0.47)</p><p>The host concludes: “nem érzem, hogy meg akarnak hódítani újabb választókat” (I don’t feel they want to win new voters). The hypothesis states the opposite. The decisive clause is at the very end of a long passage, and Llama predicts entailment.</p></details>
+<details><summary><span class="num">#13</span> PULI · HuCoPA · <b>Position bias / guessing</b></summary><p class="ex"><b>Premise:</b> Bekapcsoltam a ventillátort. <i>(effect?)</i><br><b>1.</b> Víz spriccelt a bőrömre. &nbsp; <b>2.</b> Éreztem, ahogy hideg levegő áramlik felém.</p><p><b>Gold:</b> option 2 · <b>Predicted:</b> option 1 (confidence 0.53)</p><p>Switching on a fan makes cool air flow: a trivial item. PULI gives 0.53/0.47. This is not a language difficulty but the model not following the task zero-shot.</p></details>
+<details><summary><span class="num">#14</span> PULI · HuCB · <b>Counterfactive verb (“lied”)</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> Csakhogy igen sok embernek van szüksége csizmára, akinek nincs szüksége arcképre. A második szobában dolgozó mesterembernek nemigen akart jönni munkarendelője. Egy napon mégis került egy hal a varsába. Wasztl volt az, ki Tseresnyés uramnál rendelt meg magának kordovány csizmát, s ott meglátta azt a képet. Ejh, az neki nagyon megtetszett. – Mibe került?  Tseresnyés uram azt hazudta, hogy ötven forintba.<br><b>Hypothesis:</b> A beszélő szerint a csizma ötven forintba kerül.</p><p><b>Gold:</b> contradiction · <b>Predicted:</b> entailment (confidence 0.40)</p><p>“Tseresnyés uram azt hazudta, hogy ötven forintba [került]” (he lied that it cost fifty forints). “Hazudta” implies the claim is false, so the label is contradiction, and the price refers to the painting, not the boots. A literary text; all three models fail.</p></details>
+<details><summary><span class="num">#15</span> Qwen · HuCoPA · <b>Translation artefact, confident</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> A férfi visszatartotta a lélegzetét. <i>(cause?)</i><br><b>1.</b> Lemerült a víz alá. &nbsp; <b>2.</b> Vízen taposott.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 1.00)</p><p>The same item as #7. Qwen chooses “Vízen taposott” with 0.996 confidence. This literal translation of “treading water” is unnatural in Hungarian, and all three models fail the item, which points to a data issue as well as a model error.</p></details>
+<details><summary><span class="num">#16</span> Qwen · HuCB · <b>Question is not commitment</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> …nkcióknak az adaptálása az tulajdonképpen megtörtént annyiból, hogy a bűncselekmények esetén el lehet járni, és a legfontosabb az lenne, hogy azok az emberek, akik ezeket a cikkeket írják, azok valamilyen módon felelősségre legyenek vonva. Az eltávolítás azt gondolom egy másik fajta megoldás. Nem biztos, hogy az a legszerencsésebb. Műsorvezető: - Ön is azt mondja, hogy a nyomozóhatóságnak kellene jobb munkát végezni?<br><b>Hypothesis:</b> A műsorvezető szerint a nyomozóhatóságnak kellene jobb munkát végezni.</p><p><b>Gold:</b> neutral · <b>Predicted:</b> entailment (confidence 1.00)</p><p>“Ön is azt mondja, hogy a nyomozóhatóságnak kellene jobb munkát végezni?” is a question from the host, not a claim. The gold label is neutral, but Qwen predicts entailment with 1.00, because the hypothesis is almost verbatim inside the question.</p></details>
+<details><summary><span class="num">#17</span> Llama · HuCoPA · <b>Position bias + lexical association</b> <span class="tag">all models wrong</span></summary><p class="ex"><b>Premise:</b> A nőt tolószékbe ültették. <i>(cause?)</i><br><b>1.</b> Lebénult egy balesetben. &nbsp; <b>2.</b> Hordágyon vitték be a kórházba.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 0.82)</p><p>Someone is put in a wheelchair because they were paralysed; the stretcher and the hospital are an association rather than a cause. Llama picks option 2, consistent with both its position bias and the “hospital” association.</p></details>
+<details><summary><span class="num">#18</span> Llama · HuCB · <b>Hearsay marker misread</b></summary><p class="ex"><b>Premise:</b> …hallgatóival, akik nap mint nap élénken érdeklődnek a biogazdálkodás mesterfogásai iránt.  Zsuzsanna: - Például ott van ugye a fenyők ültetése. Érdekes, én mindig úgy tudtam, és én most hiszek a legújabb módszernek, hogy április első felére mondják a fenyők átültetését, és szeptember első felére azt állítják, hogy ekkor még gyenge az idő áprilisba, akkor a gyökeresedést elősegíti, szeptember szintén elősegíti, télig.<br><b>Hypothesis:</b> A beszélő szerint április első felére mondják a fenyők átültetését.</p><p><b>Gold:</b> entailment · <b>Predicted:</b> neutral (confidence 0.49)</p><p>The speaker says “én mindig úgy tudtam… április első felére mondják” (I always understood… they say the first half of April). This is her own position, so the label is entailment. Llama reads “mondják” (they say) and “úgy tudtam” (I understood) as uncertainty and predicts neutral.</p></details>
+<details><summary><span class="num">#19</span> PULI · HuCoPA · <b>Position bias / guessing</b></summary><p class="ex"><b>Premise:</b> Leszokott a dohányzásról. <i>(effect?)</i><br><b>1.</b> Elkezdett többet edzeni. &nbsp; <b>2.</b> Korábban kezdett felébredni.</p><p><b>Gold:</b> option 1 · <b>Predicted:</b> option 2 (confidence 0.52)</p><p>Exercising more is the plausible effect of quitting smoking. PULI is at 0.48/0.52, essentially guessing.</p></details>
+<details><summary><span class="num">#20</span> PULI · HuCB · <b>Negated embedding verb</b></summary><p class="ex"><b>Premise:</b> …t ennyire mindenen túlmenően lehengerlő a kampány, de sokan most azt is kérdezik, hogy tulajdonképpen nem egy vonakodó kampány folyik -e a nagy pártok részéről elsősorban, a kis pártok persze egy más tészta, és a Jobbik megint egy külön tészta, de mintha ez az utóbbi lenne igaz. Valahogy megy a dolog, de nem igazán nagy szívvel, nem látni nagy kreatív ötleteket, nem érzem, hogy meg akarnak hódítani újabb választókat.<br><b>Hypothesis:</b> A műsorvezető szerint a pártok meg akarnak hódítani újabb választókat.</p><p><b>Gold:</b> contradiction · <b>Predicted:</b> entailment (confidence 0.55)</p><p>The same item as #12 (“nem érzem, hogy meg akarnak hódítani…”). PULI answers entailment in every such case, because the hypothesis text appears verbatim in the premise.</p></details>
+
+<p class="note">The same sample with the annotations is available as <a href="hulu_eval_results/error_analysis_20_annotated_en.csv">error_analysis_20_annotated_en.csv</a>; every wrong prediction is listed in <a href="hulu_eval_results/errors_all.csv">errors_all.csv</a>.</p>
+
+<h2 id="limitations">Limitations</h2>
+<ul>
+<li><b>Development data instead of test data.</b> Test labels are not public, so the scores come from small development splits (103 and 100 examples) with wide confidence intervals, and the HuCoPA sample differs from the official validation split (see <a href="#labels">Data and labels</a>).</li>
+<li><b>One prompt, zero-shot.</b> Results depend on the wording of a single Hungarian prompt. No few-shot examples were given, which particularly disadvantages the base model PULI LlumiX.</li>
+<li><b>Position bias is not corrected.</b> Presenting each item with the options in both orders and averaging would remove the position preference that dominates Llama’s and PULI’s HuCoPA answers.</li>
+<li><b>4-bit quantization.</b> All models were run in NF4 to fit a 15 GB GPU; full-precision scores may differ slightly.</li>
+<li><b>Error analysis sample.</b> The 20 failures are a small sample, and the counts of the two HuCB phenomena rely on simple surface patterns (a negated verb of thinking followed by “hogy”; a premise ending in a question mark).</li>
+</ul>
+
+<h2 id="reproduce">Reproducibility</h2>
+<ul>
+<li><b>Notebook:</b> <a href="hulu_leaderboard_eval.ipynb">hulu_leaderboard_eval.ipynb</a> (<a href="notebook.html">view in the browser</a>). It downloads the pinned datasets and models, runs the evaluation and regenerates every file below. On Colab: select a T4 GPU runtime, add a Hugging Face token as the secret <code>HF_TOKEN</code> (Llama 3.1 is a gated model), and run all cells.</li>
+<li><b>Results</b> (<code>hulu_eval_results/</code>): <a href="hulu_eval_results/leaderboard.csv">leaderboard.csv</a>, <a href="hulu_eval_results/scores.csv">scores.csv</a>, <a href="hulu_eval_results/predictions.csv">predictions.csv</a> (every prediction with its option probabilities), <a href="hulu_eval_results/run_metadata.json">run_metadata.json</a> (software, hardware, data and model revisions).</li>
+<li><b>Data:</b> HuCB dev from <a href="https://github.com/nytud/HuCommitmentBank">nytud/HuCommitmentBank</a> (commit <code>792ee3e552</code>, CC-BY-SA-4.0); HuCoPA val from <a href="https://huggingface.co/datasets/NYTK/HuCoPA">NYTK/HuCoPA</a> (revision <code>1f2a780082</code>, BSD-2-Clause). Benchmark: <a href="https://hulu.nytud.hu/">HuLU</a>.</li>
+</ul>
+
+<footer>Mini Hungarian LLM Leaderboard — AI in Practice homework. Evaluation run: 2026-12-06, Tesla T4.</footer>
+</main>
+</body>
+</html>
