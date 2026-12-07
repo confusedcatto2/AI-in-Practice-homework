@@ -70,7 +70,7 @@ footer { margin-top: 60px; color: var(--muted); font-size: .85rem; }
 <nav>
 <a href="#leaderboard">Leaderboard</a><a href="#tasks">Tasks</a><a href="#setup">Setup</a><a href="#labels">Data and labels</a>
 <a href="#results">Results</a><a href="#phenomena">Linguistic phenomena</a><a href="#errors">Error analysis</a>
-<a href="#limitations">Limitations</a><a href="#reproduce">Reproduce</a>
+<a href="#test">Test-set predictions</a><a href="#limitations">Limitations</a><a href="#reproduce">Reproduce</a>
 </nav>
 </div></header>
 <main>
@@ -127,7 +127,8 @@ footer { margin-top: 60px; color: var(--muted); font-size: .85rem; }
 <div class="callout">
 <p><b>No test labels.</b> The gold labels of the HuLU test sets are not publicly available; test-set predictions can only be scored by the benchmark maintainers. The official test sets (250 HuCB and 500 HuCoPA examples) could therefore not be used. All results on this page are computed on the labeled development data: HuCB <code>dev</code> (103 examples) and HuCoPA <code>val</code> (100 examples).</p>
 <p>Consequences: these splits are small, so differences of a few points are within noise (the 95% interval of an accuracy around 0.6 on 100 examples is roughly ±10 points); and the numbers are not directly comparable with official HuLU test scores.</p>
-<p><b>HuCoPA split.</b> The HuCoPA validation file was taken from the NYTK/HuCoPA dataset on the Hugging Face Hub. Its 100 examples do not coincide with the validation split of the official HuLU release: they are a different sample of the same HuCoPA items, with identical gold labels where the two overlap. For a zero-shot evaluation, where no model is trained on any split, this sample is still a fair test of the task, but it is not the official validation set.</p>
+<p>To obtain test-set results nonetheless, a second run produced predictions for the full test sets in the format of the HuLU submission system, which computes the scores on the hidden labels. That run is described under <a href="#test">Test-set predictions</a>.</p>
+<p><b>Data source.</b> Both datasets were loaded from the NYTK repositories on the Hugging Face Hub (<code>NYTK/HuCommitmentBank</code>, <code>NYTK/HuCoPA</code>), which are the sources the official HuLU evaluation code uses. A differently split copy of HuCoPA also circulates; its validation examples are not the same 100 items, so HuCoPA scores are only comparable between evaluations that use the same version.</p>
 </div>
 <p>Class distributions: HuCB dev has 41 entailment, 36 contradiction and 26 neutral examples, so always answering “entailment” would give 0.398 accuracy. HuCoPA val has 49 examples where option 1 is correct and 51 where option 2 is, so the majority baseline is 0.51.</p>
 
@@ -208,9 +209,38 @@ footer { margin-top: 60px; color: var(--muted); font-size: .85rem; }
 
 <p class="note">The same sample with the annotations is available as <a href="hulu_eval_results/error_analysis_20_annotated_en.csv">error_analysis_20_annotated_en.csv</a>; every wrong prediction is listed in <a href="hulu_eval_results/errors_all.csv">errors_all.csv</a>.</p>
 
+<h2 id="test">Test-set predictions</h2>
+<p>The HuLU test labels are hidden. Test scores are only available through the official submission system at <a href="https://hulu.nytud.hu/">hulu.nytud.hu</a>, which receives a file of predicted labels and scores it on the hidden labels. A second run of the same evaluation therefore produced predictions for the complete test sets: 250 HuCB and 500 HuCoPA examples per model.</p>
+
+<h3>How the run was done</h3>
+<ul>
+<li><b>Notebook:</b> <a href="hulu_test_submission.ipynb">hulu_test_submission.ipynb</a> (<a href="notebook_test.html">view in the browser</a>), run on Google Colab with an NVIDIA Tesla T4 on 2026-12-07.</li>
+<li><b>Same method:</b> the same three models at the same revisions, the same Hungarian prompts, the same zero-shot log-likelihood scoring and the same 4-bit NF4 quantization. The prompt and scoring code is copied verbatim from the first notebook.</li>
+<li><b>Data source:</b> the test sets were loaded from the NYTK repositories on the Hugging Face Hub (<code>NYTK/HuCommitmentBank</code> at <code>272bd2cd85</code>, <code>NYTK/HuCoPA</code> at <code>1f2a780082</code>). These are the datasets that the <a href="https://github.com/nytud/HuLU">official HuLU evaluation code</a> loads and whose test predictions it submits to hulu.nytud.hu. The development splits in these repositories are identical to the ones scored above.</li>
+<li><b>Consistency check:</b> the run scored the development splits again. All six accuracies are identical to the first run, so the test predictions come from exactly the same setup as the leaderboard.</li>
+</ul>
+<div class="wrap"><table><thead><tr><th class="model">Model</th><th>Task</th><th>Dev accuracy, first run</th><th>Dev accuracy, test run</th><th>Difference</th></tr></thead><tbody><tr><td class="model">Llama 3.1 8B Instruct</td><td>HuCB</td><td>0.3495</td><td>0.3495</td><td>identical</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>HuCoPA</td><td>0.6000</td><td>0.6000</td><td>identical</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>HuCB</td><td>0.3398</td><td>0.3398</td><td>identical</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>HuCoPA</td><td>0.4900</td><td>0.4900</td><td>identical</td></tr><tr><td class="model">Qwen 2.5 7B Instruct</td><td>HuCB</td><td>0.5631</td><td>0.5631</td><td>identical</td></tr><tr><td class="model">Qwen 2.5 7B Instruct</td><td>HuCoPA</td><td>0.6900</td><td>0.6900</td><td>identical</td></tr></tbody></table></div>
+
+<h3>Submission files</h3>
+<p>The submission system expects one JSON file per task and model: a list with one entry per test example, holding the example’s <code>id</code> and the predicted <code>label</code>, e.g. <code>{"id": "0", "label": "entailment"}</code>. The label encoding follows the official HuLU evaluation code: HuCB uses the label names <code>entailment</code>, <code>contradiction</code> and <code>neutral</code>; HuCoPA uses the zero-based index of the chosen alternative (<code>"0"</code> = choice 1, <code>"1"</code> = choice 2). Every file was checked for complete ids, the allowed label set and the exact two-key format.</p>
+<div class="wrap"><table><thead><tr><th class="model">File</th><th class="model">Model</th><th>Task</th><th>Examples</th></tr></thead><tbody><tr><td class="model"><a href="eval_final/submissions/hucb_test_Llama_3_1_8B_Instruct.json">hucb_test_Llama_3_1_8B_Instruct.json</a></td><td class="model">Llama 3.1 8B Instruct</td><td>HuCB</td><td>250</td></tr><tr><td class="model"><a href="eval_final/submissions/hucb_test_PULI_LlumiX_32K__base.json">hucb_test_PULI_LlumiX_32K__base.json</a></td><td class="model">PULI LlumiX 32K (base)</td><td>HuCB</td><td>250</td></tr><tr><td class="model"><a href="eval_final/submissions/hucb_test_Qwen_2_5_7B_Instruct.json">hucb_test_Qwen_2_5_7B_Instruct.json</a></td><td class="model">Qwen 2.5 7B Instruct</td><td>HuCB</td><td>250</td></tr><tr><td class="model"><a href="eval_final/submissions/hucopa_test_Llama_3_1_8B_Instruct.json">hucopa_test_Llama_3_1_8B_Instruct.json</a></td><td class="model">Llama 3.1 8B Instruct</td><td>HuCoPA</td><td>500</td></tr><tr><td class="model"><a href="eval_final/submissions/hucopa_test_PULI_LlumiX_32K__base.json">hucopa_test_PULI_LlumiX_32K__base.json</a></td><td class="model">PULI LlumiX 32K (base)</td><td>HuCoPA</td><td>500</td></tr><tr><td class="model"><a href="eval_final/submissions/hucopa_test_Qwen_2_5_7B_Instruct.json">hucopa_test_Qwen_2_5_7B_Instruct.json</a></td><td class="model">Qwen 2.5 7B Instruct</td><td>HuCoPA</td><td>500</td></tr></tbody></table></div>
+<p class="note">All six files are also packed into <a href="eval_final/submissions.zip">submissions.zip</a>. Every test prediction with its option probabilities is in <a href="eval_final/predictions_all.csv">predictions_all.csv</a>.</p>
+
+<h3>Answer preferences on the test sets</h3>
+<p>The test labels are hidden, but the distribution of the predicted labels can be compared between the development and the test splits. The test sets are 2.4 times (HuCB) and 5 times (HuCoPA) larger than the development splits, so they show whether the answer preferences found above are properties of the models or artefacts of a small sample.</p>
+<div class="wrap"><table>
+<thead><tr><th class="model">Model</th><th>HuCB dev<br>ent / con / neu</th><th>HuCB test<br>ent / con / neu</th><th>HuCoPA dev<br>option 1 / 2</th><th>HuCoPA test<br>option 1 / 2</th></tr></thead>
+<tbody><tr><td class="model">Qwen 2.5 7B Instruct</td><td>56% / 31% / 13%</td><td>58% / 30% / 12%</td><td>56% / 44%</td><td>54% / 46%</td></tr><tr><td class="model">Llama 3.1 8B Instruct</td><td>40% / 12% / 49%</td><td>56% / 16% / 28%</td><td>9% / 91%</td><td>6% / 94%</td></tr><tr><td class="model">PULI LlumiX 32K (base)</td><td>91% / 1% / 8%</td><td>96% / 0% / 4%</td><td>20% / 80%</td><td>21% / 79%</td></tr></tbody></table></div>
+<ul>
+<li><b>The biases persist; the two strongest become slightly stronger.</b> Llama chooses the second alternative on 94% of the HuCoPA test items (91% on dev). PULI answers “entailment” on 96% of the HuCB test items (91% on dev) and the second alternative on 79% of the HuCoPA test items (80% on dev). These preferences are therefore properties of the models in this zero-shot setting, not of the development sample.</li>
+<li><b>Qwen stays balanced.</b> Its answer distribution is almost unchanged between dev and test (option 1 on 54% of the HuCoPA test items), consistent with it engaging with the content rather than defaulting to one answer.</li>
+<li><b>Llama’s HuCB answers shift.</b> On dev, Llama favoured “neutral”; on the test set it favours “entailment”. Its HuCB preference is thus less stable than its HuCoPA position bias, in line with its near-baseline HuCB accuracy.</li>
+</ul>
+<p class="note">Official test scores are computed by the HuLU submission system on the hidden labels and are not reported on this page; the leaderboard above shows development-set scores only.</p>
+
 <h2 id="limitations">Limitations</h2>
 <ul>
-<li><b>Development data instead of test data.</b> Test labels are not public, so the scores come from small development splits (103 and 100 examples) with wide confidence intervals, and the HuCoPA sample differs from the official validation split (see <a href="#labels">Data and labels</a>).</li>
+<li><b>Development data instead of test data.</b> Test labels are not public, so the scores come from small development splits (103 and 100 examples) with wide confidence intervals (see <a href="#labels">Data and labels</a>). Test-set predictions were produced for the official submission system (see <a href="#test">Test-set predictions</a>), but no test scores are reported here.</li>
 <li><b>One prompt, zero-shot.</b> Results depend on the wording of a single Hungarian prompt. No few-shot examples were given, which particularly disadvantages the base model PULI LlumiX.</li>
 <li><b>Position bias is not corrected.</b> Presenting each item with the options in both orders and averaging would remove the position preference that dominates Llama’s and PULI’s HuCoPA answers.</li>
 <li><b>4-bit quantization.</b> All models were run in NF4 to fit a 15 GB GPU; full-precision scores may differ slightly.</li>
@@ -220,6 +250,7 @@ footer { margin-top: 60px; color: var(--muted); font-size: .85rem; }
 <h2 id="reproduce">Reproducibility</h2>
 <ul>
 <li><b>Notebook:</b> <a href="hulu_leaderboard_eval.ipynb">hulu_leaderboard_eval.ipynb</a> (<a href="notebook.html">view in the browser</a>). It downloads the pinned datasets and models, runs the evaluation and regenerates every file below. On Colab: select a T4 GPU runtime, add a Hugging Face token as the secret <code>HF_TOKEN</code> (Llama 3.1 is a gated model), and run all cells.</li>
+<li><b>Test-set notebook:</b> <a href="hulu_test_submission.ipynb">hulu_test_submission.ipynb</a> (<a href="notebook_test.html">view in the browser</a>). It scores the development and test splits with the same setup and writes the submission files to <code>eval_final/</code> (on Colab: <code>MyDrive/eval_final</code>): <a href="eval_final/submissions.zip">submissions.zip</a>, <a href="eval_final/predictions_all.csv">predictions_all.csv</a>, <a href="eval_final/dev_consistency_check.csv">dev_consistency_check.csv</a>, <a href="eval_final/prediction_distribution.csv">prediction_distribution.csv</a>, <a href="eval_final/run_metadata.json">run_metadata.json</a>.</li>
 <li><b>Results</b> (<code>hulu_eval_results/</code>): <a href="hulu_eval_results/leaderboard.csv">leaderboard.csv</a>, <a href="hulu_eval_results/scores.csv">scores.csv</a>, <a href="hulu_eval_results/predictions.csv">predictions.csv</a> (every prediction with its option probabilities), <a href="hulu_eval_results/run_metadata.json">run_metadata.json</a> (software, hardware, data and model revisions).</li>
 <li><b>Data:</b> HuCB dev from <a href="https://github.com/nytud/HuCommitmentBank">nytud/HuCommitmentBank</a> (commit <code>792ee3e552</code>, CC-BY-SA-4.0); HuCoPA val from <a href="https://huggingface.co/datasets/NYTK/HuCoPA">NYTK/HuCoPA</a> (revision <code>1f2a780082</code>, BSD-2-Clause). Benchmark: <a href="https://hulu.nytud.hu/">HuLU</a>.</li>
 </ul>

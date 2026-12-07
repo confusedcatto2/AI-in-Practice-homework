@@ -1,0 +1,13 @@
+﻿model,task,split,0,1,contradiction,entailment,neutral
+Llama 3.1 8B Instruct,HuCB,dev,0.0,0.0,0.117,0.398,0.485
+Llama 3.1 8B Instruct,HuCB,test,0.0,0.0,0.16,0.556,0.284
+Llama 3.1 8B Instruct,HuCoPA,dev,0.09,0.91,0.0,0.0,0.0
+Llama 3.1 8B Instruct,HuCoPA,test,0.06,0.94,0.0,0.0,0.0
+PULI LlumiX 32K (base),HuCB,dev,0.0,0.0,0.01,0.913,0.078
+PULI LlumiX 32K (base),HuCB,test,0.0,0.0,0.0,0.964,0.036
+PULI LlumiX 32K (base),HuCoPA,dev,0.2,0.8,0.0,0.0,0.0
+PULI LlumiX 32K (base),HuCoPA,test,0.21,0.79,0.0,0.0,0.0
+Qwen 2.5 7B Instruct,HuCB,dev,0.0,0.0,0.311,0.563,0.126
+Qwen 2.5 7B Instruct,HuCB,test,0.0,0.0,0.3,0.58,0.12
+Qwen 2.5 7B Instruct,HuCoPA,dev,0.56,0.44,0.0,0.0,0.0
+Qwen 2.5 7B Instruct,HuCoPA,test,0.54,0.46,0.0,0.0,0.0
